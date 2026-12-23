@@ -6,6 +6,7 @@
 #include "Player.h"
 #include "Random.h"
 #include "WorldSession.h"
+#include <algorithm>
 #include <cmath>
 
 namespace BattlePets
@@ -32,7 +33,7 @@ namespace BattlePets
                             if (!isPureBuff && !isAuraWithDuration && eff->Param[0] > 0)
                             {
                                 // Ограничиваем базовый урон (15..35), чтобы процентные параметры не давали ваншотов
-                                outBasePoints = std::clamp(eff->Param[0], 15, 35);
+                                outBasePoints = std::clamp<int32>(int32(eff->Param[0]), 15, 35);
                                 bestEffId = eff->ID;
                             }
                             else if (bestEffId == 0)
