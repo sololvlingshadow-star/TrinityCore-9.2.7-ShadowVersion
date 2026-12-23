@@ -24,6 +24,7 @@
 #include "AccountMgr.h"
 #include "AuthenticationPackets.h"
 #include "BattlePetMgr.h"
+#include "PetBattle.h"
 #include "BattlegroundMgr.h"
 #include "BattlenetPackets.h"
 #include "CharacterPackets.h"
@@ -142,7 +143,9 @@ WorldSession::WorldSession(uint32 id, std::string&& name, uint32 battlenetAccoun
     _timeSyncTimer(0),
     _calendarEventCreationCooldown(0),
     _battlePetMgr(std::make_unique<BattlePets::BattlePetMgr>(this)),
+    _petBattle(std::make_unique<BattlePets::PetBattle>(this)),
     _collectionMgr(std::make_unique<CollectionMgr>(this))
+
 {
     memset(_tutorials, 0, sizeof(_tutorials));
 

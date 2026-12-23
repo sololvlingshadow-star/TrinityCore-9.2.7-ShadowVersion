@@ -128,6 +128,8 @@ ByteBuffer& operator<<(ByteBuffer& data, WorldPackets::PetBattle::PetBattleEffec
 
     if (target.Type == 3)
         data << int32(target.Health);
+    else if (target.Type == 4)
+        data << int8(target.Health);
 
     return data;
 }

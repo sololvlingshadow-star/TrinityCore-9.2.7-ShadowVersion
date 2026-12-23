@@ -1,6 +1,7 @@
 #include "WorldSession.h"
 #include "BattlePetMgr.h"
 #include "BattlePetPackets.h"
+#include "PetBattle.h"
 #include "PetBattlePackets.h"
 #include "Creature.h"
 #include "DB2Stores.h"
@@ -122,34 +123,42 @@ void WorldSession::HandleBattlePetSetBattleSlot(WorldPackets::BattlePet::BattleP
     }
     namespace
     {
-        uint32 FindFirstAbilityEffectId(uint32 abilityId, int32& outBasePoints)
+        void WorldSession::StartWildPetBattle(Creature* wildPet, WorldPackets::PetBattle::PetBattleLocation const* clientLoc /*= nullptr*/)
         {
-            outBasePoints = 0;
-            uint32 bestEffId = 0;
-
-            for (BattlePetAbilityTurnEntry const* turn : sBattlePetAbilityTurnStore)
-            {
-                if (turn->BattlePetAbilityID == abilityId)
-                {
-                    for (BattlePetAbilityEffectEntry const* eff : sBattlePetAbilityEffectStore)
-                    {
-                        if (eff->BattlePetAbilityTurnID == turn->ID)
-                        {
-                            // Если у эффекта есть длительность в раундах (Param[1] > 0) или это чистый бафф 536 — это не прямой урон
-                            bool isBuffOrAura = (abilityId == 536 || eff->Param[1] > 0);
-                            if (!isBuffOrAura && eff->Param[0] > 0)
-                            {
-                                outBasePoints = eff->Param[0];
-                                bestEffId = eff->ID;
-                            }
-                            else if (bestEffId == 0)
-                                bestEffId = eff->ID;
-                        }
-                    }
-                }
-            }
-            return bestEffId;
+            if (_petBattle)
+                _petBattle->StartWild(wildPet, clientLoc);
         }
+
+        void WorldSession::HandlePetBattleRequestWild(WorldPackets::PetBattle::PetBattleRequestWild& packet)
+        {
+            Creature* wildPet = ObjectAccessor::GetCreature(*_player, packet.TargetGUID);
+            StartWildPetBattle(wildPet, nullptr);
+        }
+
+        void WorldSession::HandlePetBattleInput(WorldPackets::PetBattle::PetBattleInput& packet)
+        {
+            if (_petBattle)
+                _petBattle->ProcessInput(packet);
+        }
+
+        void WorldSession::HandlePetBattleReplaceFrontPet(WorldPackets::PetBattle::PetBattleReplaceFrontPet& packet)
+        {
+            if (_petBattle)
+                _petBattle->ReplaceFrontPet(packet.FrontPet);
+        }
+
+        void WorldSession::HandlePetBattleQuitNotify(WorldPackets::PetBattle::PetBattleQuitNotify& /*packet*/)
+        {
+            if (_petBattle)
+                _petBattle->ForceFinish();
+        }
+
+        void WorldSession::HandlePetBattleFinalNotify(WorldPackets::PetBattle::PetBattleFinalNotify& /*packet*/)
+        {
+            if (_petBattle)
+                _petBattle->ForceFinish();
+        }
+    }
 
 
     // Стандартная таблица преимуществ стихий WoW Pet Battles (0..9)

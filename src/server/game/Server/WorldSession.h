@@ -68,6 +68,7 @@ enum class StableResult : uint8;
 namespace BattlePets
 {
     class BattlePetMgr;
+    class PetBattle;
 }
 
 namespace lfg
@@ -1783,35 +1784,6 @@ class TC_GAME_API WorldSession
         void HandlePetBattleInput(WorldPackets::PetBattle::PetBattleInput& packet);
         void HandlePetBattleReplaceFrontPet(WorldPackets::PetBattle::PetBattleReplaceFrontPet& packet);
 
-        struct ActiveWildPetBattle
-        {
-            bool Active = false;
-            ObjectGuid WildCreatureGUID;
-            uint32 WildCreatureEntry = 0;
-            int32 CurRound = 1;
-            int32 PlayerFrontPet = 0;
-            int32 WildFrontPet = 0;
-            struct CombatPet
-            {
-                ObjectGuid Guid;
-                uint32 Species = 0;
-                uint32 DisplayID = 0;
-                int8 PetType = 0;
-                uint16 Level = 1;
-                uint16 Xp = 0;
-                uint16 Quality = 1;
-                int32 Health = 100;
-                int32 MaxHealth = 100;
-                int32 Power = 10;
-                int32 Speed = 10;
-                bool SeenAction = false;
-                std::array<uint32, 3> Abilities = { 0, 0, 0 };
-            };
-
-            std::vector<CombatPet> PlayerPets;
-            std::vector<CombatPet> WildPets;
-        } _wildPetBattle;
-
         // Warden
         void HandleWardenData(WorldPackets::Warden::WardenData& packet);
 
@@ -1981,7 +1953,8 @@ class TC_GAME_API WorldSession
         time_t _calendarEventCreationCooldown;
 
         std::unique_ptr<BattlePets::BattlePetMgr> _battlePetMgr;
-
+        std::unique_ptr<BattlePets::PetBattle> _petBattle;
+        
         std::unique_ptr<CollectionMgr> _collectionMgr;
 
         ConnectToKey _instanceConnectKey;
