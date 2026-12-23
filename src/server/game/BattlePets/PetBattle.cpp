@@ -85,14 +85,10 @@ namespace BattlePets
         _wildPets.clear();
     }
 
-    void PetBattle::SendSwapEffect(WorldPackets::PetBattle::PetBattleRoundResult& roundResult, uint8 teamIndex, uint8 newPboid, int8 newSlot)
+    void PetBattle::SendSwapEffect(WorldPackets::PetBattle::PetBattleRoundResult& /*roundResult*/, uint8 /*teamIndex*/, uint8 /*newPboid*/, int8 /*newSlot*/)
     {
-        WorldPackets::PetBattle::PetBattleEffect swapEff;
-        swapEff.AbilityEffectID = 110; // Обязательно ненулевой ID из DB2, чтобы не было ACCESS_VIOLATION!
-        swapEff.PetBattleEffectType = 3; // FRONT_PET
-        swapEff.CasterPBOID = newPboid;
-        swapEff.Targets.push_back({ 4, teamIndex, newSlot });
-        roundResult.Effects.push_back(std::move(swapEff));
+        // В 9.2.7 Target.Type = 4 в PetBattleEffect вызывает ACCESS_VIOLATION в клиенте.
+        // Смена активного питомца на сервере обрабатывается через _playerFrontPet / _wildFrontPet.
     }
 
     void PetBattle::StartWild(Creature* wildPet, WorldPackets::PetBattle::PetBattleLocation const* clientLoc /*= nullptr*/)
