@@ -443,14 +443,14 @@ void WorldSession::StartWildPetBattle(Creature* wildPet, WorldPackets::PetBattle
         roundPkt.MsgData.CurRound = _wildPetBattle.CurRound;
         roundPkt.MsgData.NextPetBattleState = 2;
 
-    // В Petx передаем PBOID нового питомца (0..2 игрок, 3..5 противник), а в Health — его слот (0..2)
-        auto sendSwapEffect = [&](uint8 newPboid, int8 newSlot)
+        // PetBattleEffectType = 3 (FRONT_PET), Petx = индекс команды (0 игрок, 1 противник), Health = новый слот (0..2)
+        auto sendSwapEffect = [&](uint8 teamIndex, uint8 newPboid, int8 newSlot)
         {
             WorldPackets::PetBattle::PetBattleEffect swapEff;
             swapEff.AbilityEffectID = 0;
-            swapEff.PetBattleEffectType = 0;
+            swapEff.PetBattleEffectType = 3;
             swapEff.CasterPBOID = newPboid;
-            swapEff.Targets.push_back({ 4, newPboid, newSlot });
+            swapEff.Targets.push_back({ 4, teamIndex, newSlot });
             roundPkt.MsgData.Effects.push_back(std::move(swapEff));
         };
 
@@ -460,7 +460,7 @@ void WorldSession::StartWildPetBattle(Creature* wildPet, WorldPackets::PetBattle
             {
                 _wildPetBattle.PlayerFrontPet = packet.NewFrontPet;
                 _wildPetBattle.PlayerPets[_wildPetBattle.PlayerFrontPet].SeenAction = true;
-                sendSwapEffect(uint8(_wildPetBattle.PlayerFrontPet), int8(_wildPetBattle.PlayerFrontPet));
+                sendSwapEffect(0, uint8(_wildPetBattle.PlayerFrontPet), int8(_wildPetBattle.PlayerFrontPet));
             }
         }
 
@@ -469,7 +469,7 @@ void WorldSession::StartWildPetBattle(Creature* wildPet, WorldPackets::PetBattle
         uint8 playerPboid = uint8(_wildPetBattle.PlayerFrontPet);
         uint8 wildPboid = uint8(3 + _wildPetBattle.WildFrontPet);
 
-    // 3 = Поимка в ловушку
+        // 3 = Поимка в ловушку
         if (packet.MoveType == 3 && wPet.Health > 0 && wPet.Health * 100 <= wPet.MaxHealth * 35)
         {
             uint16 breed = BattlePets::BattlePetMgr::RollPetBreed(wPet.Species);
@@ -498,12 +498,12 @@ void WorldSession::StartWildPetBattle(Creature* wildPet, WorldPackets::PetBattle
             }
 
             _wildPetBattle.WildFrontPet = nextWildAfterCatch;
-            sendSwapEffect(uint8(3 + _wildPetBattle.WildFrontPet), int8(_wildPetBattle.WildFrontPet));
+            sendSwapEffect(1, uint8(3 + _wildPetBattle.WildFrontPet), int8(_wildPetBattle.WildFrontPet));
+            roundPkt.MsgData.NextTrapStatus[0] = 2; // Ловушка использована в этом бою
             _wildPetBattle.CurRound++;
             SendPacket(roundPkt.Write());
             return;
         }
-
 
         uint16 turnInstance = 1;
         auto executeAttack = [&](ActiveWildPetBattle::CombatPet& attacker, uint8 attackerPboid,
@@ -582,14 +582,14 @@ void WorldSession::StartWildPetBattle(Creature* wildPet, WorldPackets::PetBattle
             if (_wildPetBattle.WildPets[_wildPetBattle.WildFrontPet].Health <= 0)
             {
                 _wildPetBattle.WildFrontPet = nextWild;
-                sendSwapEffect(uint8(3 + _wildPetBattle.WildFrontPet), int8(_wildPetBattle.WildFrontPet));
+                sendSwapEffect(1, uint8(3 + _wildPetBattle.WildFrontPet), int8(_wildPetBattle.WildFrontPet));
             }
 
             if (_wildPetBattle.PlayerPets[_wildPetBattle.PlayerFrontPet].Health <= 0)
             {
                 _wildPetBattle.PlayerFrontPet = nextPlayer;
                 _wildPetBattle.PlayerPets[_wildPetBattle.PlayerFrontPet].SeenAction = true;
-                sendSwapEffect(uint8(_wildPetBattle.PlayerFrontPet), int8(_wildPetBattle.PlayerFrontPet));
+                sendSwapEffect(0, uint8(_wildPetBattle.PlayerFrontPet), int8(_wildPetBattle.PlayerFrontPet));
             }
 
 
