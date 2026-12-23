@@ -63,7 +63,7 @@ namespace BattlePets
 
         int32 CalculateDamage(int32 basePoints, int32 attackerPower, int8 attackType, int8 targetType)
         {
-            float powerMult = 1.0f + (float(attackerPower) * 0.035f);
+            float powerMult = 1.0f + (float(attackerPower) * 0.02f);
             float typeMult = GetTypeMultiplier(attackType, targetType);
             float variance = frand(0.9f, 1.1f);
             return std::max(1, int32(std::round(float(basePoints) * powerMult * typeMult * variance)));
@@ -88,8 +88,8 @@ namespace BattlePets
     void PetBattle::SendSwapEffect(WorldPackets::PetBattle::PetBattleRoundResult& roundResult, uint8 teamIndex, uint8 newPboid, int8 newSlot)
     {
         WorldPackets::PetBattle::PetBattleEffect swapEff;
-        swapEff.AbilityEffectID = 0;
-        swapEff.PetBattleEffectType = 4; // Системный FRONT_PET (не лезет в DB2, не крашит клиент)
+        swapEff.AbilityEffectID = 110; // Обязательно ненулевой ID из DB2, чтобы не было ACCESS_VIOLATION!
+        swapEff.PetBattleEffectType = 3; // FRONT_PET
         swapEff.CasterPBOID = newPboid;
         swapEff.Targets.push_back({ 4, teamIndex, newSlot });
         roundResult.Effects.push_back(std::move(swapEff));
