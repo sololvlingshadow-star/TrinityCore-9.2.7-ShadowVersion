@@ -237,12 +237,12 @@ namespace BattlePets
 
         // Подбираем уровень диких питомцев под уровень команды игрока (но не ниже уровня моба)
         uint16 avgPlayerLevel = std::max<uint16>(1, totalPlayerLevel / uint16(_playerPets.size()));
-        uint16 wildLevel = std::max(wildPet->GetLevel(), avgPlayerLevel);
-        uint8 wildTeamSize = std::min(3, uint8(_playerPets.size()));
+        uint16 wildLevel = std::max<uint16>(wildPet->GetLevel(), avgPlayerLevel);
+        uint8 wildTeamSize = std::min<uint8>(3, uint8(_playerPets.size()));
         for (uint8 wSlot = 0; wSlot < wildTeamSize; ++wSlot)
         {
             CombatPet wPet;
-            wPet.Guid = ObjectGuid::CreateHighGuid::BattlePet(1 + wSlot);
+            wPet.Guid = ObjectGuid::Create<HighGuid::BattlePet>(1 + wSlot);
             wPet.Species = wildSpecies->ID;
             wPet.DisplayID = wildPet->GetDisplayId();
             wPet.PetType = wildSpecies->PetTypeEnum;
@@ -403,7 +403,7 @@ namespace BattlePets
         {
             executeAttack(wPet, wildPboid, pPet, playerPboid, wildAbilityId);
         }
-        auto findNextAlive = [](std::vector const& team) -> int32
+        auto findNextAlive = [](std::vector<CombatPet> const& team) -> int32
         {
             for (size_t i = 0; i < team.size(); ++i)
                 if (team[i].Health > 0)
@@ -465,7 +465,7 @@ namespace BattlePets
         void PetBattle::FinishBattle(bool abandoned, bool playerWon)
         {
             Player* player = _session ? _session->GetPlayer() : nullptr;
-            std::vector<std::reference_wrapper> updatedPets;
+            std::vector<std::reference_wrapper<BattlePet>> updatedPets;
             for (auto const& cPet : _playerPets)
             {
                 if (BattlePet* jPet = _session->GetBattlePetMgr()->GetPet(cPet.Guid))
