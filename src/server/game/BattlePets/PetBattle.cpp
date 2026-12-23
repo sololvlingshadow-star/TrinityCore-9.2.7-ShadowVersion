@@ -30,10 +30,8 @@ namespace BattlePets
                     {
                         if (eff->BattlePetAbilityTurnID == turn->ID)
                         {
-                            bool isAuraWithDuration = (eff->Param[1] > 0);
-                            if (!isPureBuff && !isAuraWithDuration && eff->Param[0] > 0)
+                            if (!isPureBuff && eff->Param[0] > 0)
                             {
-                                // Ограничиваем базовый урон (15..35), чтобы процентные параметры не давали ваншотов
                                 outBasePoints = std::clamp<int32>(int32(eff->Param[0]), 15, 35);
                                 bestEffId = eff->ID;
                             }
@@ -43,6 +41,10 @@ namespace BattlePets
                     }
                 }
             }
+
+            if (!isPureBuff && outBasePoints == 0)
+                outBasePoints = 20;
+
             return bestEffId;
         }
 
@@ -88,8 +90,7 @@ namespace BattlePets
 
     void PetBattle::SendSwapEffect(WorldPackets::PetBattle::PetBattleRoundResult& /*roundResult*/, uint8 /*teamIndex*/, uint8 /*newPboid*/, int8 /*newSlot*/)
     {
-        // В 9.2.7 Target.Type = 4 в PetBattleEffect вызывает ACCESS_VIOLATION в клиенте.
-        // Смена активного питомца на сервере обрабатывается через _playerFrontPet / _wildFrontPet.
+        // Оставляем без отправки Target.Type == 4, чтобы исключить зависание и фантомный урон по второму питомцу
     }
 
     void PetBattle::StartWild(Creature* wildPet, WorldPackets::PetBattle::PetBattleLocation const* clientLoc /*= nullptr*/)
@@ -427,13 +428,13 @@ namespace BattlePets
                 SendSwapEffect(roundPkt.MsgData, 1, uint8(3 + _wildFrontPet), int8(_wildFrontPet));
             }
 // Если погиб питомец игрока — открываем окно выбора замены (WaitingForFrontPets = 1)
-            if (_playerPets[_playerFrontPet].Health <= 0)
-            {
-                roundPkt.MsgData.NextPetBattleState = 1;
-                _curRound++;
-                _session->SendPacket(roundPkt.Write());
-                return;
-            }
+              if (_playerPets[_playerFrontPet].Health <= 0)
+              {
+                  roundPkt.MsgData.NextPetBattleState = 1; // WaitingForFrontPets — клиент откроет меню выбора замены
+                  _curRound++;
+                  _session->SendPacket(roundPkt.Write());
+                  return;
+              }
             auto const& curWild = _wildPets[_wildFrontPet];
             if (!_trapUsed && curWild.Health > 0 && curWild.Health * 100 <= curWild.MaxHealth * 35)
                 roundPkt.MsgData.NextTrapStatus[0] = 1;
