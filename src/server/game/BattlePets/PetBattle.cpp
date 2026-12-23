@@ -6,6 +6,7 @@
 #include "Player.h"
 #include "Random.h"
 #include "WorldSession.h"
+#include "Log.h"
 #include <algorithm>
 #include <cmath>
 
@@ -239,7 +240,7 @@ namespace BattlePets
         for (uint8 wSlot = 0; wSlot < wildTeamSize; ++wSlot)
         {
             CombatPet wPet;
-            wPet.Guid = ObjectGuid::Create<HighGuid::BattlePet>(1 + wSlot);
+            wPet.Guid.Clear();
             wPet.Species = wildSpecies->ID;
             wPet.DisplayID = wildPet->GetDisplayId();
             wPet.PetType = wildSpecies->PetTypeEnum;
@@ -369,7 +370,10 @@ namespace BattlePets
             {
                 int32 dmg = CalculateDamage(basePoints, attacker.Power, attacker.PetType, defender.PetType);
                 defender.Health = std::max(0, defender.Health - dmg);
+                TC_LOG_INFO("server.worldserver", "PetBattle: attacker={} defender={} ability={} base={} dmg={} newHP={}",
+                    attackerPboid, defenderPboid, abilityId, basePoints, dmg, defender.Health);
                 eff.Targets.push_back({ 3, defenderPboid, defender.Health });
+
                 if (defender.Health == 0)
                     roundPkt.MsgData.PetXDied.push_back(defenderPboid);
             }

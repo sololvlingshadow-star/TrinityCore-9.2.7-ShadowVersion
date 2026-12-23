@@ -122,9 +122,9 @@ ByteBuffer& operator<<(ByteBuffer& data, WorldPackets::PetBattle::PetBattleEnvir
 
 ByteBuffer& operator<<(ByteBuffer& data, WorldPackets::PetBattle::PetBattleEffectTarget const& target)
 {
-    data << uint8(target.Petx);
     data.WriteBits(target.Type, 4);
     data.FlushBits();
+    data << uint8(target.Petx);
 
     if (target.Type == 3)
         data << int32(target.Health);
