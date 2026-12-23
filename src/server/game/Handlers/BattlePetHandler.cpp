@@ -124,8 +124,9 @@ void WorldSession::HandleBattlePetSetBattleSlot(WorldPackets::BattlePet::BattleP
     {
         uint32 FindFirstAbilityEffectId(uint32 abilityId, int32& outBasePoints)
         {
-            outBasePoints = 20;
+            outBasePoints = 0;
             uint32 bestEffId = 0;
+
             for (BattlePetAbilityTurnEntry const* turn : sBattlePetAbilityTurnStore)
             {
                 if (turn->BattlePetAbilityID == abilityId)
@@ -134,7 +135,9 @@ void WorldSession::HandleBattlePetSetBattleSlot(WorldPackets::BattlePet::BattleP
                     {
                         if (eff->BattlePetAbilityTurnID == turn->ID)
                         {
-                            if (eff->Param[0] > 0)
+                            // Если у эффекта есть длительность в раундах (Param[1] > 0) или это чистый бафф 536 — это не прямой урон
+                            bool isBuffOrAura = (abilityId == 536 || eff->Param[1] > 0);
+                            if (!isBuffOrAura && eff->Param[0] > 0)
                             {
                                 outBasePoints = eff->Param[0];
                                 bestEffId = eff->ID;
@@ -147,6 +150,7 @@ void WorldSession::HandleBattlePetSetBattleSlot(WorldPackets::BattlePet::BattleP
             }
             return bestEffId;
         }
+
 
     // Стандартная таблица преимуществ стихий WoW Pet Battles (0..9)
     // 0:Humanoid, 1:Dragonkin, 2:Flying, 3:Undead, 4:Critter, 5:Magic, 6:Elemental, 7:Beast, 8:Aquatic, 9:Mechanical
@@ -444,15 +448,7 @@ void WorldSession::StartWildPetBattle(Creature* wildPet, WorldPackets::PetBattle
         roundPkt.MsgData.NextPetBattleState = 2;
 
         // PetBattleEffectType = 3 (FRONT_PET), Petx = индекс команды (0 игрок, 1 противник), Health = новый слот (0..2)
-        auto sendSwapEffect = [&](uint8 teamIndex, uint8 newPboid, int8 newSlot)
-        {
-            WorldPackets::PetBattle::PetBattleEffect swapEff;
-            swapEff.AbilityEffectID = 0;
-            swapEff.PetBattleEffectType = 3;
-            swapEff.CasterPBOID = newPboid;
-            swapEff.Targets.push_back({ 4, teamIndex, newSlot });
-            roundPkt.MsgData.Effects.push_back(std::move(swapEff));
-        };
+        auto sendSwapEffect = [&](uint8 /*newPboid*/) {};
 
         if (packet.MoveType == 2 && packet.NewFrontPet >= 0 && packet.NewFrontPet < int8(_wildPetBattle.PlayerPets.size()))
         {
@@ -460,7 +456,7 @@ void WorldSession::StartWildPetBattle(Creature* wildPet, WorldPackets::PetBattle
             {
                 _wildPetBattle.PlayerFrontPet = packet.NewFrontPet;
                 _wildPetBattle.PlayerPets[_wildPetBattle.PlayerFrontPet].SeenAction = true;
-                sendSwapEffect(0, uint8(_wildPetBattle.PlayerFrontPet), int8(_wildPetBattle.PlayerFrontPet));
+                sendSwapEffect(uint8(_wildPetBattle.PlayerFrontPet));
             }
         }
 
@@ -498,7 +494,7 @@ void WorldSession::StartWildPetBattle(Creature* wildPet, WorldPackets::PetBattle
             }
 
             _wildPetBattle.WildFrontPet = nextWildAfterCatch;
-            sendSwapEffect(1, uint8(3 + _wildPetBattle.WildFrontPet), int8(_wildPetBattle.WildFrontPet));
+            sendSwapEffect(uint8(3 + _wildPetBattle.WildFrontPet));
             roundPkt.MsgData.NextTrapStatus[0] = 2; // Ловушка использована в этом бою
             _wildPetBattle.CurRound++;
             SendPacket(roundPkt.Write());
@@ -516,24 +512,33 @@ void WorldSession::StartWildPetBattle(Creature* wildPet, WorldPackets::PetBattle
             if (abilityId == 0)
                 abilityId = attacker.Abilities[0];
 
-            int32 basePoints = 25;
+            int32 basePoints = 0;
             uint32 effId = FindFirstAbilityEffectId(abilityId, basePoints);
             if (effId == 0)
                 effId = 110;
-
-            int32 dmg = CalculatePetBattleDamage(basePoints, attacker.Power, attacker.PetType, defender.PetType);
-            defender.Health = std::max(0, defender.Health - dmg);
 
             WorldPackets::PetBattle::PetBattleEffect eff;
             eff.AbilityEffectID = effId;
             eff.TurnInstanceID = turnInstance++;
             eff.PetBattleEffectType = 0;
             eff.CasterPBOID = attackerPboid;
-            eff.Targets.push_back({ 3, defenderPboid, defender.Health });
-            roundPkt.MsgData.Effects.push_back(std::move(eff));
 
-            if (defender.Health == 0)
-                roundPkt.MsgData.PetXDied.push_back(defenderPboid);
+            if (basePoints > 0)
+            {
+                int32 dmg = CalculatePetBattleDamage(basePoints, attacker.Power, attacker.PetType, defender.PetType);
+                defender.Health = std::max(0, defender.Health - dmg);
+                eff.Targets.push_back({ 3, defenderPboid, defender.Health });
+
+                if (defender.Health == 0)
+                    roundPkt.MsgData.PetXDied.push_back(defenderPboid);
+            }
+            else
+            {
+                // Для баффов/аур на себя (например, Крадущийся зверь) цель — сам кастер (Type = 0)
+                eff.Targets.push_back({ 0, attackerPboid, 0 });
+            }
+
+            roundPkt.MsgData.Effects.push_back(std::move(eff));
         };
 
         uint32 playerAbilityId = 0;
@@ -582,14 +587,14 @@ void WorldSession::StartWildPetBattle(Creature* wildPet, WorldPackets::PetBattle
             if (_wildPetBattle.WildPets[_wildPetBattle.WildFrontPet].Health <= 0)
             {
                 _wildPetBattle.WildFrontPet = nextWild;
-                sendSwapEffect(1, uint8(3 + _wildPetBattle.WildFrontPet), int8(_wildPetBattle.WildFrontPet));
+                sendSwapEffect(uint8(3 + _wildPetBattle.WildFrontPet));
             }
 
             if (_wildPetBattle.PlayerPets[_wildPetBattle.PlayerFrontPet].Health <= 0)
             {
                 _wildPetBattle.PlayerFrontPet = nextPlayer;
                 _wildPetBattle.PlayerPets[_wildPetBattle.PlayerFrontPet].SeenAction = true;
-                sendSwapEffect(0, uint8(_wildPetBattle.PlayerFrontPet), int8(_wildPetBattle.PlayerFrontPet));
+                sendSwapEffect(uint8(_wildPetBattle.PlayerFrontPet));
             }
 
 
